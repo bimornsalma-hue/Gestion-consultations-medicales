@@ -1,6 +1,7 @@
 #include "gestion.h"
 
 using namespace std;
+// DATE
 Date::Date(int annee, int mois, int jour){
     this -> annee = annee;
     this -> mois = mois;
@@ -10,12 +11,8 @@ int Date::getAnnee() const { return annee; }
 int Date::getMois() const { return mois; }
 int Date::getJour() const { return jour; }
 
-// l'annee est bissextile si : 
-// 1) divisible par 4 seulement
-// 2) divisible par 400 seulement
-// 3) divisible par 4, 100 et 400
-// 4) divisible par 400 et 100
-// sinon elle est seculaire (non bissextile) fevrier a 28 jours
+// Une année est bissextile si elle est divisible par 4 et non divisible par 100,
+// ou si elle est divisible par 400. Février a alors 29 jours (sinon 28).
 bool Date::estBissextile(int annee) {
     return (annee % 4 == 0 && annee % 100 != 0) || (annee % 400 == 0);
 }
@@ -78,6 +75,7 @@ ostream& operator<<(ostream& os, const Date& d) {
     os << (d.jour < 10 ? "0" : "") << d.jour << "/" << (d.mois < 10 ? "0" : "") << d.mois << "/" << d.annee;
     return os;
 }
+// MEDECIN
 Medecin::Medecin(const string& nom, const string& specialisation, int experience){
     this -> nom = nom;
     this -> specialisation = specialisation;
@@ -96,7 +94,50 @@ ostream& operator<<(ostream& os, const Medecin& m) {
     os << "Dr " << m.nom << " (" << m.specialisation << ", " << m.experience << " ans d'experience)";
     return os;
 }
-//  GESTION MEDECINS
+// PATIENT
+Patient::Patient(const string& nom, int age, char sexe, int numeroDossier){
+    this -> nom = nom ;
+    this -> age = age ;
+    this -> sexe = sexe ;
+    this -> numeroDossier = numeroDossier ;
+}
+const string& Patient::getNom() const { return nom; }
+int Patient::getAge() const { return age; }
+char Patient::getSexe() const { return sexe; }
+int Patient::getNumeroDossier() const { return numeroDossier; }
+
+void Patient::setNom(const string& n) { nom = n; }
+void Patient::setAge(int a) { age = a; }
+void Patient::setSexe(char s) { sexe = s; }
+
+bool Patient::operator==(const Patient& autre) const {
+    return numeroDossier == autre.numeroDossier;
+}
+
+ostream& operator<<(ostream& os, const Patient& p) {
+    os << p.nom << " (" << p.age << " ans, " << p.sexe << ", dossier n°" << p.numeroDossier << ")";
+    return os;
+}
+// CONSULTATION
+Consultation::Consultation(const Medecin& m, const Patient& p, const Date& d, const string& diag)
+    : medecin(m), patient(p), date(d), diagnostic(diag) {}
+
+const Medecin& Consultation::getMedecin() const { return medecin; }
+const Patient& Consultation::getPatient() const { return patient; }
+const Date& Consultation::getDate() const { return date; }
+const string& Consultation::getDiagnostic() const { return diagnostic; }
+
+bool Consultation::operator==(const Consultation& autre) const {
+    return date == autre.date && medecin == autre.medecin && patient == autre.patient;
+}
+
+ostream& operator<<(ostream& os, const Consultation& c) {
+    os << "[" << c.date << "] " << c.medecin << " <-> " << c.patient;
+    if (!c.diagnostic.empty()) os << " | Diagnostic : " << c.diagnostic;
+    return os;
+}
+
+// GESTION MEDECINS
 void GestionMedecins::ajouter(const Medecin& m) { 
     medecins.push_back(m); 
 }
@@ -115,8 +156,40 @@ void GestionMedecins::afficherTous() const {
     if (medecins.empty()) cout << "Aucun medecin enregistre.\n";
     for (const Medecin& m : medecins) cout << " - " << m << "\n";
 }
+// GESTION PATIENTS
+bool GestionPatients::ajouter(const Patient& p) {
+    if (chercherParDossier(p.getNumeroDossier()) != nullptr) return false;
+    patients.push_back(p);
+    return true;
+}
+
+const Patient* GestionPatients::chercherParDossier(int numero) const {
+    for (const Patient& p : patients)
+        if (p.getNumeroDossier() == numero) return &p;
+    return nullptr;
+}
+
+bool GestionPatients::modifier(int numero, const string& nom, int age, char sexe) {
+    for (Patient& p : patients) {
+        if (p.getNumeroDossier() == numero) {
+            p.setNom(nom);
+            p.setAge(age);
+            p.setSexe(sexe);
+            return true;
+        }
+    }
+    return false;
+}
+
+const vector<Patient>& GestionPatients::getPatients() const { 
+    return patients; 
+}
+
+void GestionPatients::afficherTous() const {
+    if (patients.empty()) cout << "Aucun patient enregistre.\n";
+    for (const Patient& p : patients) cout << " - " << p << "\n";
+}
 // GESTION CONSULTATIONS
-// Question 4
 bool GestionConsultations::medecinDisponible(const Medecin& m, const Date& d) const {
     for (const Consultation& c : consultations)
         if (c.getMedecin() == m && c.getDate() == d) return false;
@@ -151,6 +224,22 @@ bool GestionConsultations::reserver(const Medecin& m, const Patient& p, const Da
     consultations.push_back(Consultation(m, p, d, diagnostic));
     return true;
 }
+// Question 7 : consultations d'un patient pendant une periode
+void GestionConsultations::afficherConsultationsPatientPeriode(const Patient& p, const Date& debut, const Date& fin) const {
+    if (fin < debut) {
+        cout << "Periode invalide : la fin est avant le debut.\n";
+        return;
+    }
+    int compteur = 0;
+    for (const Consultation& c : consultations) {
+        if (c.getPatient() == p && debut <= c.getDate() && c.getDate() <= fin) {
+            cout << " - " << c << "\n";
+            compteur++;
+        }
+    }
+    if (compteur == 0)
+        cout << "Aucune consultation pour ce patient sur cette periode.\n";
+}
 // Question 8 : consultations d'un medecin pendant un mois donne
 void GestionConsultations::afficherConsultationsMedecinMois(const Medecin& m, int mois, int annee) const {
     int compteur = 0;
@@ -162,6 +251,55 @@ void GestionConsultations::afficherConsultationsMedecinMois(const Medecin& m, in
     }
     if (compteur == 0)
         cout << "Aucune consultation pour ce medecin ce mois-la.\n";
+}
+// Question 9 : patients ayant une consultation a une date
+void GestionConsultations::afficherPatientsParDate(const Date& d) const {
+    vector<Patient> dejaAffiches;
+    for (const Consultation& c : consultations) {
+        if (c.getDate() == d) {
+            bool dejaVu = false;
+            for (const Patient& p : dejaAffiches) {
+                if (p == c.getPatient()) {
+                    dejaVu = true;
+                    break;
+                }
+            }
+            if (!dejaVu) {
+                cout << " - " << c.getPatient() << "\n";
+                dejaAffiches.push_back(c.getPatient());
+            }
+        }
+    }
+    if (dejaAffiches.empty())
+        cout << "Aucun patient n'a de consultation a cette date.\n";
+}
+// Question 10 : patients de plus de 50 ans ayant consulte un cardiologue
+void GestionConsultations::afficherPatientsPlusDe50AnsCardiologie() const {
+    vector<Patient> dejaAffiches;
+    for (const Consultation& c : consultations) {
+        if (c.getPatient().getAge() > 50 && c.getMedecin().getSpecialisation() == "Cardiologie") {
+            bool dejaVu = false;
+            for (const Patient& p : dejaAffiches) {
+                if (p == c.getPatient()) {
+                    dejaVu = true;
+                    break;
+                }
+            }
+            if (!dejaVu) {
+                cout << " - " << c.getPatient() << "\n";
+                dejaAffiches.push_back(c.getPatient());
+            }
+        }
+    }
+    if (dejaAffiches.empty())
+        cout << "Aucun patient de plus de 50 ans n'a consulte un cardiologue.\n";
+}
+// Question 12 : patient deja inscrit a une date avec un medecin ?
+bool GestionConsultations::dejaInscrit(const Patient& p, const Medecin& m, const Date& d) const {
+    Consultation test(m, p, d);
+    for (const Consultation& c : consultations)
+        if (c == test) return true;
+    return false;
 }
 
 // Question 13 : nombre de consultations programmees pour chaque medecin
